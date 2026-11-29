@@ -6,10 +6,14 @@ locals {
   type     = var.destination.type
   location = coalesce(var.destination.location, local.type == "logging_bucket" ? "global" : "US")
 
+  # With existing_uri the module creates no destination; the owner of that destination grants the writer identity.
+  create_destination = var.destination.existing_uri == null
+
   bucket_name  = "${var.name}-logs"
   dataset_name = replace(var.name, "-", "_")
 
   destination_uri = var.create ? coalesce(
+    var.destination.existing_uri,
     try(module.logbucket[0].destination_uri, null),
     try(module.storage[0].destination_uri, null),
     try(module.bigquery[0].destination_uri, null),
@@ -47,7 +51,7 @@ module "logbucket" {
   source  = "terraform-google-modules/log-export/google//modules/logbucket"
   version = "11.1.0"
 
-  count = var.create && local.type == "logging_bucket" ? 1 : 0
+  count = var.create && local.create_destination && local.type == "logging_bucket" ? 1 : 0
 
   project_id               = var.project_id
   name                     = local.bucket_name
@@ -64,7 +68,7 @@ module "storage" {
   source  = "terraform-google-modules/log-export/google//modules/storage"
   version = "11.1.0"
 
-  count = var.create && local.type == "gcs" ? 1 : 0
+  count = var.create && local.create_destination && local.type == "gcs" ? 1 : 0
 
   project_id               = var.project_id
   storage_bucket_name      = local.bucket_name
@@ -85,7 +89,7 @@ module "bigquery" {
   source  = "terraform-google-modules/log-export/google//modules/bigquery"
   version = "11.1.0"
 
-  count = var.create && local.type == "bigquery" ? 1 : 0
+  count = var.create && local.create_destination && local.type == "bigquery" ? 1 : 0
 
   project_id               = var.project_id
   dataset_name             = local.dataset_name

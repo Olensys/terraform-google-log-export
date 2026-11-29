@@ -41,11 +41,12 @@ variable "filter" {
 }
 
 variable "destination" {
-  description = "Where to export to. type is logging_bucket, gcs or bigquery. location defaults to global for logging_bucket and US otherwise. retention_days is the log bucket retention, the GCS object expiry age or the BigQuery table expiry."
+  description = "Where to export to. type is logging_bucket, gcs or bigquery. location defaults to global for logging_bucket and US otherwise. retention_days is the log bucket retention, the GCS object expiry age or the BigQuery table expiry. existing_uri sends the logs to a destination that already exists, for example in a central logging project: nothing is created, location and retention_days are ignored, and the owner of that destination must grant the sink's writer_identity access. It must match type: logging.googleapis.com/projects/<p>/locations/<l>/buckets/<b>, storage.googleapis.com/<bucket> or bigquery.googleapis.com/projects/<p>/datasets/<d>."
   type = object({
     type           = string
     location       = optional(string)
     retention_days = optional(number, 30)
+    existing_uri   = optional(string)
   })
   validation {
     condition     = contains(["logging_bucket", "gcs", "bigquery"], var.destination.type)
@@ -54,6 +55,14 @@ variable "destination" {
   validation {
     condition     = var.destination.retention_days >= 1 && var.destination.retention_days <= 3650
     error_message = "destination.retention_days must be between 1 and 3650."
+  }
+  validation {
+    condition = var.destination.existing_uri == null || startswith(coalesce(var.destination.existing_uri, "-"), lookup({
+      logging_bucket = "logging.googleapis.com/"
+      gcs            = "storage.googleapis.com/"
+      bigquery       = "bigquery.googleapis.com/"
+    }, var.destination.type, "-"))
+    error_message = "destination.existing_uri must start with the service host that matches destination.type (logging.googleapis.com/, storage.googleapis.com/ or bigquery.googleapis.com/)."
   }
 }
 

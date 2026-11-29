@@ -48,6 +48,40 @@ run "test_logging_bucket_default" {
   }
 }
 
+run "test_existing_destination_creates_nothing" {
+  command = apply
+
+  variables {
+    destination = {
+      type         = "logging_bucket"
+      existing_uri = "logging.googleapis.com/projects/central-logs/locations/global/buckets/all-logs"
+    }
+  }
+
+  assert {
+    condition     = output.destination_uri == "logging.googleapis.com/projects/central-logs/locations/global/buckets/all-logs"
+    error_message = "The sink must route to the existing destination."
+  }
+
+  assert {
+    condition     = length(module.logbucket) == 0 && length(module.storage) == 0 && length(module.bigquery) == 0
+    error_message = "No destination may be created when existing_uri is set."
+  }
+}
+
+run "test_existing_uri_must_match_type" {
+  command = plan
+
+  variables {
+    destination = {
+      type         = "gcs"
+      existing_uri = "bigquery.googleapis.com/projects/p/datasets/d"
+    }
+  }
+
+  expect_failures = [var.destination]
+}
+
 run "test_destination_type_validation" {
   command = plan
 
